@@ -99,13 +99,13 @@ namespace VPet.Plugin.MeiChat.Schedule
             _memory = memory;
         }
 
-        /// <summary>启动主动互动（每 3 分钟检查一次）</summary>
+        /// <summary>启动主动互动（每 1 小时检查一次）</summary>
         public void Start()
         {
             _timer?.Dispose();
             _timer = new Timer(_ => OnCheck(), null,
-                TimeSpan.FromMinutes(2),  // 首次 2 分钟后
-                TimeSpan.FromMinutes(3)); // 之后每 3 分钟
+                TimeSpan.FromMinutes(30),  // 首次 30 分钟后
+                TimeSpan.FromMinutes(60)); // 之后每 1 小时
         }
 
         public void Stop() => _timer?.Dispose();
@@ -114,7 +114,9 @@ namespace VPet.Plugin.MeiChat.Schedule
         public void NotifyInteraction()
         {
             _lastInteraction = DateTime.Now;
-            _quietUntil = DateTime.MinValue; // 用户说话了，取消静默
+            // 只取消临时静默，不取消持久静默
+            if (!_plugin.Config.QuietMode)
+                _quietUntil = DateTime.MinValue;
         }
 
         /// <summary>进入静默模式，N 小时内不说话</summary>
@@ -129,16 +131,24 @@ namespace VPet.Plugin.MeiChat.Schedule
             {
                 _checkCount++;
 
-                // 静默模式中，不打扰
+                // 持久静默模式（配置中保存，重启不丢失）
+                if (_plugin.Config.QuietMode) return;
+
+                // 临时静默模式中，不打扰
                 if (DateTime.Now < _quietUntil) return;
 
-                // 距离上次互动 < 5 分钟，不打扰
-                if ((DateTime.Now - _lastInteraction).TotalMinutes < 5)
+                // 距离上次互动 < 45 分钟，不打扰
+                if ((DateTime.Now - _lastInteraction).TotalMinutes < 45)
                     return;
 
-                // 桌宠正在睡觉或工作中，不说话
-                if (_plugin.MW.Main.State == VPet_Simulator.Core.Main.WorkingState.Sleep ||
-                    _plugin.MW.Main.State == VPet_Simulator.Core.Main.WorkingState.Work)
+                // AI 正在处理消息中，不打断
+                if (_plugin.IsAiProcessing)
+                    return;
+
+                // WPF 属性放到 Dispatcher 中访问，不要在 Timer 线程上读
+                var state = _plugin.MW.Dispatcher.Invoke(() => _plugin.MW.Main.State);
+                if (state == VPet_Simulator.Core.Main.WorkingState.Sleep ||
+                    state == VPet_Simulator.Core.Main.WorkingState.Work)
                     return;
 
                 // 检测环境
@@ -160,7 +170,7 @@ namespace VPet.Plugin.MeiChat.Schedule
                 _lastInteraction = DateTime.Now;
                 _memory?.AddFact("interaction", $"在 {DateTime.Now:HH:mm} 主动说了：{message}");
             }
-            catch { /* 主动互动失败不影响主程序 */ }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
         }
 
         /// <summary>检测用户当前在做什么</summary>
@@ -168,27 +178,28 @@ namespace VPet.Plugin.MeiChat.Schedule
         {
             try
             {
-                var processes = Process.GetProcesses();
                 bool hasCode = false, hasBrowser = false, hasGame = false;
-
-                foreach (var p in processes)
+                foreach (var p in Process.GetProcesses())
                 {
                     try
                     {
-                        var name = p.ProcessName.ToLower();
-                        if (name.Contains("code") || name.Contains("devenv") ||
-                            name.Contains("idea") || name.Contains("sublime") ||
-                            name.Contains("notepad++"))
-                            hasCode = true;
-                        else if (name.Contains("chrome") || name.Contains("edge") ||
-                                 name.Contains("firefox") || name.Contains("opera") ||
-                                 name.Contains("brave"))
-                            hasBrowser = true;
-                        else if (name.Contains("steam") || name.Contains("epic") ||
-                                 name.Contains("league") || name.Contains("wow") ||
-                                 name.Contains("genshin") || name.Contains("starrail") ||
-                                 name.Contains("honkai") || name.Contains("game"))
-                            hasGame = true;
+                        using (p)
+                        {
+                            var name = p.ProcessName.ToLower();
+                            if (name.Contains("code") || name.Contains("devenv") ||
+                                name.Contains("idea") || name.Contains("sublime") ||
+                                name.Contains("notepad++"))
+                                hasCode = true;
+                            else if (name.Contains("chrome") || name.Contains("edge") ||
+                                     name.Contains("firefox") || name.Contains("opera") ||
+                                     name.Contains("brave"))
+                                hasBrowser = true;
+                            else if (name.Contains("steam") || name.Contains("epic") ||
+                                     name.Contains("league") || name.Contains("wow") ||
+                                     name.Contains("genshin") || name.Contains("starrail") ||
+                                     name.Contains("honkai") || name.Contains("game"))
+                                hasGame = true;
+                        }
                     }
                     catch { continue; }
                 }
@@ -204,7 +215,7 @@ namespace VPet.Plugin.MeiChat.Schedule
                             .Any(f => File.GetLastWriteTime(f) > DateTime.Now.AddMinutes(-10));
                     }
                 }
-                catch { }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
 
                 if (hasCode || recentFileChange) _lastDetectedActivity = "coding";
                 else if (hasGame) _lastDetectedActivity = "gaming";
@@ -250,10 +261,10 @@ namespace VPet.Plugin.MeiChat.Schedule
                     }
                 }
             }
-            catch { }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
 
-            // 长时间没互动
-            if ((DateTime.Now - _lastInteraction).TotalMinutes > 30)
+            // 长时间没互动（至少 3 小时）
+            if ((DateTime.Now - _lastInteraction).TotalMinutes > 180)
                 return PickRandom(IdleMessages);
 
             return ""; // 不到说话的时候

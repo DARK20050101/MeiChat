@@ -5,7 +5,9 @@ namespace VPet.Plugin.MeiChat.Agent.Tools
     /// </summary>
     public class ApiStatsTool : ITool
     {
-        public static ApiStats? Stats { get; set; }
+        private readonly ApiStats _stats;
+
+        public ApiStatsTool(ApiStats stats) => _stats = stats;
 
         public string Name => "get_stats";
         public string Description => "查看当前的 API 使用统计：token 消耗、缓存命中率、请求次数等。";
@@ -19,10 +21,7 @@ namespace VPet.Plugin.MeiChat.Agent.Tools
 
         public Task<ToolResult> ExecuteAsync(string argumentsJson, string workingDir, CancellationToken ct)
         {
-            if (Stats == null)
-                return Task.FromResult(ToolResult.Fail("统计系统未初始化"));
-
-            return Task.FromResult(ToolResult.Ok(Stats.GetSummary()));
+            return Task.FromResult(ToolResult.Ok(_stats.GetSummary()));
         }
     }
 }

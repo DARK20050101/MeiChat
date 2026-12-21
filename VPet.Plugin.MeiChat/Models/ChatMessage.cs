@@ -48,7 +48,7 @@ namespace VPet.Plugin.MeiChat.Models
         public string TimeText => Timestamp.ToString("HH:mm:ss");
 
         /// <summary>角色标签</summary>
-        public string RoleLabel => IsUser ? "我" : "芽衣";
+        public string RoleLabel => IsUser ? "我" : "AI";
 
         public event PropertyChangedEventHandler? PropertyChanged;
 

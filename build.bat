@@ -1,41 +1,41 @@
 @echo off
 chcp 65001 >nul
 echo ========================================
-echo  芽衣 Claude AI 助手 - VPet 插件构建
+echo  ѿ�� Claude AI ���� - VPet �������
 echo ========================================
 echo.
 
-REM 检查 .NET SDK
+REM ��� .NET SDK
 dotnet --version >nul 2>&1
 if %ERRORLEVEL% NEQ 0 (
-    echo [错误] 未检测到 .NET SDK！
-    echo 请从 https://dotnet.microsoft.com/download/dotnet/8.0 下载安装 .NET 8 SDK
+    echo [����] δ��⵽ .NET SDK��
+    echo ��� https://dotnet.microsoft.com/download/dotnet/8.0 ���ذ�װ .NET 8 SDK
     pause
     exit /b 1
 )
 
-echo [✓] .NET SDK 已检测
+echo [.NET SDK �Ѽ��]
 echo.
 
-REM 构建插件（使用 NuGet 包，无需 VPET_PATH）
-echo [1/2] 开始构建插件...
+REM �������
+echo [1/2] ��ʼ�������...
 cd /d "%~dp0"
 
 dotnet build VPet.Plugin.MeiChat\VPet.Plugin.MeiChat.csproj -c Release
 
 if %ERRORLEVEL% NEQ 0 (
-    echo [错误] 构建失败，请检查错误信息
+    echo [����] ����ʧ�ܣ����������Ϣ
     pause
     exit /b 1
 )
 
-echo [✓] 构建成功！
+echo [�����ɹ�]
 echo.
 
-REM 复制到 VPet Mod 目录
-echo [2/2] 安装到 VPet Mod 目录...
+REM ���Ƶ� VPet Mod Ŀ¼
+echo [2/2] ��װ�� VPet Mod Ŀ¼...
 
-REM 尝试自动检测 VPet 安装位置
+REM �����Զ���� VPet ��װλ��
 set "VPET_PATH="
 if exist "C:\Program Files (x86)\Steam\steamapps\common\VPet\" set "VPET_PATH=C:\Program Files (x86)\Steam\steamapps\common\VPet"
 if exist "C:\Program Files\Steam\steamapps\common\VPet\" set "VPET_PATH=C:\Program Files\Steam\steamapps\common\VPet"
@@ -45,8 +45,8 @@ if exist "E:\SteamLibrary\steamapps\common\VPet\" set "VPET_PATH=E:\SteamLibrary
 if exist "F:\SteamLibrary\steamapps\common\VPet\" set "VPET_PATH=F:\SteamLibrary\steamapps\common\VPet"
 
 if "%VPET_PATH%"=="" (
-    echo [!] 未自动检测到 VPet 安装路径
-    echo [!] 请手动复制以下 DLL 到 VPet 的 mod\MeiChat\plugin 目录:
+    echo [!] δ�Զ���⵽ VPet ��װ·��
+    echo [!] ���ֶ��������� DLL �� VPet �� mod\MeiChat\plugin Ŀ¼:
     echo.
     echo     %~dp0VPet.Plugin.MeiChat\bin\Release\net8.0-windows\VPet.Plugin.MeiChat.dll
     echo.
@@ -60,24 +60,22 @@ set "PLUGIN_DIR=%MOD_DIR%\plugin"
 if not exist "%MOD_DIR%" mkdir "%MOD_DIR%"
 if not exist "%PLUGIN_DIR%" mkdir "%PLUGIN_DIR%"
 
-REM 只复制插件 DLL 到 plugin 子目录（不要复制 Interface.dll 等系统 DLL）
 copy /Y "%~dp0VPet.Plugin.MeiChat\bin\Release\net8.0-windows\VPet.Plugin.MeiChat.dll" "%PLUGIN_DIR%\" >nul
 
-REM 创建 Mod 信息文件使 VPet 识别
 set "INFO_LPS=%MOD_DIR%\info.lps"
 if not exist "%INFO_LPS%" (
     echo vupmod#MeiChat:^|author#You:^|gamever#11000:^|ver#100:^|intro#MeiChat Claude AI Assistant:^| > "%INFO_LPS%"
 )
 
-echo [✓] 已安装到: %PLUGIN_DIR%
+echo [�Ѱ�װ��: %PLUGIN_DIR%]
 echo.
 echo ========================================
-echo  安装完成！
-echo  请重启 VPet 以加载插件
+echo  ��װ��ɣ�
+echo  ������ VPet �Լ��ز��
 echo ========================================
 echo.
-echo  启动后，可以在 VPet 的插件设置中找到 "MeiChat"
-echo  配置 API Key 后即可开始使用！
+echo  �����󣬿����� VPet �Ĳ���������ҵ� "MeiChat"
+echo  ���� API Key �󼴿ɿ�ʼʹ�ã�
 echo.
 
 pause

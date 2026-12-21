@@ -46,18 +46,19 @@ namespace VPet.Plugin.MeiChat.Agent.Tools
         {
             var lower = command.Trim().ToLowerInvariant();
 
-            // 删除类操作
+            // 删除类操作（使用正则确保单词边界，避免 "del" 误匹配 "model"）
             string[] destructivePatterns =
             {
-                "del ", "rm ", "rmdir ", "rd ", "remove-", "remove ",
-                "format", "diskpart", "clean",
-                "git push --force", "git reset --hard", "git branch -d", "git branch -D",
-                "drop ", "truncate ", "delete ",
-                ">nul", "> nul",
-                "shutdown", "restart-", "stop-",
+                @"\bdel\s", @"\brm\s", @"\brmdir\s", @"\brd\s", @"\bremove[- ]",
+                @"\bformat", @"\bdiskpart", @"\bclean",
+                @"\bgit push --force", @"\bgit reset --hard", @"\bgit branch -[dD]",
+                @"\bdrop\s", @"\btruncate\s", @"\bdelete\s",
+                @">nul", @"> nul",
+                @"\bshutdown", @"\brestart-", @"\bstop-",
             };
 
-            return destructivePatterns.Any(p => lower.Contains(p));
+            return destructivePatterns.Any(p =>
+                System.Text.RegularExpressions.Regex.IsMatch(lower, p));
         }
 
         public async Task<ToolResult> ExecuteAsync(string argumentsJson, string workingDir, CancellationToken ct)
@@ -80,7 +81,7 @@ namespace VPet.Plugin.MeiChat.Agent.Tools
                         isDestructive);
 
                     if (!allowed)
-                        return ToolResult.Ok("🛑 用户取消了命令执行");
+                        return ToolResult.Fail("用户取消了命令执行");
                 }
 
                 // 执行命令

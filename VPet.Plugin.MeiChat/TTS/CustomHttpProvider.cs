@@ -89,7 +89,7 @@ namespace VPet.Plugin.MeiChat.TTS
                 if (audioData.Length > 0)
                     PlayAudio(audioData);
             }
-            catch { }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
         }
 
         public void Stop() { }
@@ -119,10 +119,10 @@ namespace VPet.Plugin.MeiChat.TTS
                 if (proc != null)
                 {
                     proc.WaitForExit(2000);
-                    if (!proc.HasExited) try { proc.Kill(); } catch { }
+                    if (!proc.HasExited) try { proc.Kill(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
                 }
             }
-            finally { try { File.Delete(tmp); } catch { } }
+            finally { try { File.Delete(tmp); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); } }
         }
 
         private static string DetectAudioFormat(byte[] data)

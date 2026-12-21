@@ -10,7 +10,8 @@ namespace VPet.Plugin.MeiChat.Models
     /// </summary>
     public class AppConfig
     {
-        private static readonly string ConfigFileName = "MeiChat.config.json";
+        public static readonly string ConfigFileName = "MeiChat.config.json";
+        private static readonly object SaveLock = new();
 
         // ===== API 配置 =====
         /// <summary>API Key</summary>
@@ -45,6 +46,10 @@ namespace VPet.Plugin.MeiChat.Models
         /// <summary>文件管理的工作目录</summary>
         public string WorkingDirectory { get; set; } = string.Empty;
 
+        // ===== 静默模式 =====
+        /// <summary>是否静默模式（不主动说话）</summary>
+        public bool QuietMode { get; set; } = false;
+
         // ===== Agent 配置 =====
         /// <summary>是否启用 Agent 模式（默认 false = 普通聊天）</summary>
         public bool AgentMode { get; set; } = false;
@@ -60,9 +65,25 @@ namespace VPet.Plugin.MeiChat.Models
         [JsonIgnore]
         public string ConfigDirectory { get; set; } = string.Empty;
 
+        /// <summary>头像文件存储目录</summary>
+        [JsonIgnore]
+        public string AvatarDirectory => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "MeiChat", "avatars");
+
         // ===== 角色皮肤 =====
         /// <summary>当前使用的角色包名称 ("default" = VPet原皮, "mei" = 芽衣)</summary>
         public string PetSkin { get; set; } = "default";
+
+        // ===== 自定义头像 =====
+        /// <summary>桌宠头像图片路径（空则使用默认首字母）</summary>
+        public string PetAvatarPath { get; set; } = "";
+        /// <summary>用户自己的头像图片路径（空则使用默认首字母）</summary>
+        public string UserAvatarPath { get; set; } = "";
+
+        // ===== 聊天主题 =====
+        /// <summary>聊天窗口主题配色（空则使用淡蓝默认）</summary>
+        public ChatTheme ChatTheme { get; set; } = new();
 
         // ===== 方法 =====
 
@@ -82,7 +103,7 @@ namespace VPet.Plugin.MeiChat.Models
                     return config;
                 }
             }
-            catch { /* 如果配置损坏，使用默认配置 */ }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] 配置加载失败: {ex.Message}"); }
 
             var defaultConfig = new AppConfig { ConfigDirectory = configDir };
             defaultConfig.WorkingDirectory = GetDefaultWorkingDirectory();
@@ -94,16 +115,19 @@ namespace VPet.Plugin.MeiChat.Models
         /// </summary>
         public void Save()
         {
-            try
+            lock (SaveLock)
             {
-                if (!string.IsNullOrEmpty(ConfigDirectory) && !Directory.Exists(ConfigDirectory))
-                    Directory.CreateDirectory(ConfigDirectory);
+                try
+                {
+                    if (!string.IsNullOrEmpty(ConfigDirectory) && !Directory.Exists(ConfigDirectory))
+                        Directory.CreateDirectory(ConfigDirectory);
 
-                var path = Path.Combine(ConfigDirectory, ConfigFileName);
-                var json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
-                File.WriteAllText(path, json);
+                    var path = Path.Combine(ConfigDirectory, ConfigFileName);
+                    var json = JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
+                    File.WriteAllText(path, json);
+                }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] 配置保存失败: {ex.Message}"); }
             }
-            catch { /* 保存失败静默处理 */ }
         }
 
         /// <summary>
@@ -116,12 +140,9 @@ namespace VPet.Plugin.MeiChat.Models
 
         public static string GetDefaultWorkingDirectory()
         {
-            // 尝试获取用户桌面路径
             var desktop = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
             if (!string.IsNullOrEmpty(desktop))
                 return desktop;
-
-            // 回退到 Documents
             var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             return docs;
         }

@@ -64,8 +64,8 @@ namespace VPet.Plugin.MeiChat.Agent.Tools
             if (maxDepth < 0) return sb.ToString();
 
             var items = new List<FileSystemInfo>();
-            try { items.AddRange(dir.GetDirectories().OrderBy(d => d.Name)); } catch { }
-            try { items.AddRange(dir.GetFiles().OrderBy(f => f.Name)); } catch { }
+            try { items.AddRange(dir.GetDirectories().OrderBy(d => d.Name)); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
+            try { items.AddRange(dir.GetFiles().OrderBy(f => f.Name)); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
 
             for (int i = 0; i < items.Count; i++)
             {

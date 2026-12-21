@@ -7,7 +7,9 @@ namespace VPet.Plugin.MeiChat.Agent.Tools
     /// </summary>
     public class MemoryTool : ITool
     {
-        public static Memory.MemoryManager? Manager { get; set; }
+        private readonly Memory.MemoryManager _manager;
+
+        public MemoryTool(Memory.MemoryManager manager) => _manager = manager;
 
         public string Name => "remember";
         public string Description => "记住一条重要信息，下次启动后仍会记得。适用于：用户偏好、项目信息、重要决定等。如果要删除已记住的信息，使用 type=forget。";
@@ -44,16 +46,13 @@ namespace VPet.Plugin.MeiChat.Agent.Tools
                 if (!args.TryGetValue("content", out var content) || string.IsNullOrWhiteSpace(content))
                     return Task.FromResult(ToolResult.Fail("缺少参数: content"));
 
-                if (Manager == null)
-                    return Task.FromResult(ToolResult.Fail("记忆系统未初始化"));
-
                 if (type == "forget")
                 {
-                    Manager.Forget(content);
+                    _manager.Forget(content);
                     return Task.FromResult(ToolResult.Ok($"✅ 已忘记与「{content}」相关的记忆"));
                 }
 
-                Manager.AddFact(type, content);
+                _manager.AddFact(type, content);
                 return Task.FromResult(ToolResult.Ok($"✅ 已记住: [{type}] {content}"));
             }
             catch (Exception ex)

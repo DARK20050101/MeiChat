@@ -9,10 +9,12 @@ namespace VPet.Plugin.MeiChat.Agent.Tools
     /// </summary>
     public class ReadMemoryTool : ITool
     {
-        public static MemoryManager? Manager { get; set; }
+        private readonly MemoryManager _manager;
+
+        public ReadMemoryTool(MemoryManager manager) => _manager = manager;
 
         public string Name => "read_memories";
-        public string Description => "查看芽衣记住的所有信息。当用户问「你记得什么」「你有什么记忆」「我让你记住了什么」「把记住的东西整理一下」时调用，返回完整的记忆列表。";
+        public string Description => "查看自己记住的所有信息。当用户问「你记得什么」「你有什么记忆」「我让你记住了什么」「把记住的东西整理一下」时调用，返回完整的记忆列表。";
 
         public object Parameters => new
         {
@@ -32,22 +34,19 @@ namespace VPet.Plugin.MeiChat.Agent.Tools
         {
             try
             {
-                if (Manager == null)
-                    return Task.FromResult(ToolResult.Fail("记忆系统未初始化"));
-
                 var args = JsonSerializer.Deserialize<Dictionary<string, string>>(argumentsJson);
                 var keyword = args?.TryGetValue("keyword", out var k) == true ? k : "";
 
                 List<MemoryFact> facts;
                 if (!string.IsNullOrWhiteSpace(keyword))
                 {
-                    facts = Manager.Search(keyword);
+                    facts = _manager.Search(keyword);
                     if (facts.Count == 0)
                         return Task.FromResult(ToolResult.Ok($"🔍 没有找到与「{keyword}」相关的记忆"));
                 }
                 else
                 {
-                    facts = Manager.GetAllFacts();
+                    facts = _manager.GetAllFacts();
                     if (facts.Count == 0)
                         return Task.FromResult(ToolResult.Ok("📭 我还没有记住任何东西哦~"));
                 }
