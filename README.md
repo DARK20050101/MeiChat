@@ -1,186 +1,137 @@
-# 🌸 芽衣 Claude AI 助手 - VPet 插件
+# MeiChat
 
-**崩坏三雷电芽衣主题的 Claude AI 桌面助手**，基于 [VPet（虚拟桌宠模拟器）](https://store.steampowered.com/app/1920960/_/) 插件系统开发。
+MeiChat 是一个基于 VPet（虚拟桌宠模拟器）的 Windows 桌面插件，为桌宠提供 AI 对话、Agent 工具调用、记忆与作息管理等功能。
 
-将强大的 Claude AI（对话、代码生成、文件管理）与可爱的桌面宠物合二为一！
+> **从这里开始：** `VPet.Plugin.MeiChat/Main.cs` 是插件入口；聊天 API 当前默认使用 DeepSeek 的 OpenAI 兼容接口。项目目标框架为 .NET 8 / Windows。
 
----
-
-## ✨ 功能
+## 功能表
 
 | 功能 | 说明 |
-|------|------|
-| 💬 **AI 对话** | 与 Claude AI 实时对话（流式响应） |
-| 📁 **文件管理** | 浏览、创建、编辑、删除工作目录中的文件 |
-| 💻 **代码生成** | 让 Claude 帮你写代码、优化代码 |
-| ⚙️ **灵活配置** | API Key、模型选择、温度参数、工作目录全可调 |
+|---|---|
+| AI 对话 | 使用 OpenAI Chat Completions 兼容格式进行对话；支持流式响应。 |
+| API 配置 | 可配置 API Key、Base URL、模型名称、最大 Token 数与温度。默认地址为 `https://api.deepseek.com/v1`，默认模型为 `deepseek-v4-flash`。 |
+| 模型预设 | 设置页列出 DeepSeek、OpenAI、Anthropic、Google、阿里通义千问、智谱、月之暗面、百度和 SiliconFlow 的模型名称。它们是预设项，不是各厂商独立的 API 客户端；需要服务端兼容 OpenAI Chat Completions 格式，并按该服务配置 Base URL 和模型。 |
+| Agent 工具 | `Agent/Tools` 下有 **23 个**实现 `ITool` 的工具，包括文件读写、命令执行、网页/代码搜索、记忆和 Mod 操作；典型工具有 `ReadFileTool`、`WriteFileTool`、`RunCommandTool`、`SearchCodeTool`。 |
+| 记忆与作息 | 插件使用 `Memory` 保存和检索记忆，并使用 `Schedule` 管理作息与主动互动。 |
+| 多实例通信 | 插件使用 `IPC` 模块进行实例间通信，并包含辩论和多桌宠聊天管理。 |
+| MCP 包管理 | Agent 提供 MCP 包的列出、安装和卸载工具。 |
+| TTS | 仓库中有 TTS 实现代码，但当前未接入 `Main.cs` 的插件运行流程；不属于当前可用功能。 |
 
----
+设置页中的模型预设仅提供模型名称。实际可用性取决于所配置的 API 服务是否支持对应模型及 OpenAI 兼容接口。
 
-## 📦 项目结构
+## 安装配置
 
-```
-mei-claude-pet/
-├── VPet.Plugin.MeiChat/           # 🎯 主插件项目 (C# WPF)
-│   ├── Main.cs                     # 插件入口 (继承 MainPlugin)
-│   ├── ClaudeClient.cs             # Claude API 客户端
-│   ├── Models/
-│   │   ├── ChatMessage.cs          # 消息模型
-│   │   └── AppConfig.cs            # 配置模型
-│   └── Views/
-│       ├── ChatWindow.xaml/.cs      # 聊天窗口
-│       ├── FileBrowser.xaml/.cs     # 文件管理器
-│       ├── SettingsWindow.xaml/.cs  # 设置窗口
-│       └── MessageTemplateSelector.cs
-├── MeiPetMod/                      # 🎨 芽衣角色 Mod（预留扩展）
-│   ├── info.lps
-│   └── pet/
-│       └── mei.lps
-├── build.bat                       # 🔨 一键构建脚本
-└── README.md                       # 📖 本文件
+### 环境要求
+
+- Windows x64
+- VPet（虚拟桌宠模拟器）
+- .NET 8 SDK
+- 可访问的 OpenAI Chat Completions 兼容 API 及其 API Key
+
+### 构建和安装
+
+在仓库根目录运行：
+
+```powershell
+dotnet build VPet.Plugin.MeiChat/VPet.Plugin.MeiChat.csproj -c Release
 ```
 
----
+或在 Windows 上运行 `build.bat`。脚本会尝试检测 VPet 的常见安装目录，构建后将插件 DLL 安装到：
 
-## 🚀 快速开始
-
-### 前置条件
-
-1. **VPet**（虚拟桌宠模拟器）- 从 [Steam](https://store.steampowered.com/app/1920960/_/) 安装（免费）
-2. **.NET 8 SDK** - 从 [dotnet.microsoft.com](https://dotnet.microsoft.com/download/dotnet/8.0) 下载安装
-3. **Anthropic API Key** - 从 [console.anthropic.com](https://console.anthropic.com/) 获取
-
-### 构建安装
-
-**一键构建：**
-```bash
-# 双击 build.bat 即可自动完成构建 + 安装
-# 脚本会自动检测 VPet 安装路径
-.\build.bat
+```text
+<VPet目录>\mod\MeiChat\plugin\
 ```
 
-**手动构建：**
-```bash
-# 设置 VPet 路径（如果脚本没自动检测到）
-set VPET_PATH="C:\Program Files (x86)\Steam\steamapps\common\VPet"
+若自动检测不到 VPet 安装目录，请手动将构建产物复制到上述目录：
 
-# 构建
-dotnet build VPet.Plugin.MeiChat\VPet.Plugin.MeiChat.csproj -c Release -p:VPET_PATH="%VPET_PATH%"
-
-# 复制到 Mod 目录
-copy VPet.Plugin.MeiChat\bin\Release\net8.0-windows\VPet.Plugin.MeiChat.dll "%VPET_PATH%\mod\MeiChat\"
+```text
+VPet.Plugin.MeiChat\bin\Release\net8.0-windows\VPet.Plugin.MeiChat.dll
 ```
 
-### 使用
+构建使用 NuGet 包 `VPet-Simulator.Windows.Interface`（版本 `1.1.0.66`）。
 
-1. 启动 **VPet**（需重启以加载新插件）
-2. 右键点击桌宠 → **系统** → **设置**
-3. 在 **Mod/插件管理** 中找到 **MeiChat**，点击设置按钮 ⚙️
-4. 填入你的 **Anthropic API Key**
-5. 选择 **Claude 模型**（推荐 Sonnet 4.6）
-6. 设置 **工作目录**（Claude 可操作的文件目录）
-7. 点击 **保存设置**
-8. 点击右下角的 **打开对话** 💬 开始使用！
+### API 配置
 
----
+在 VPet 中打开 MeiChat 插件设置，填写：
 
-## 🛠 开发指南
+1. **API Key**：由你使用的 API 服务提供。
+2. **API 地址**：OpenAI Chat Completions 兼容的 Base URL，例如 `https://api.deepseek.com/v1`；客户端会在末尾追加 `/chat/completions`。
+3. **模型名称**：从预设中选择，或输入服务端支持的模型 ID。
 
-### 插件 API 说明
+点击“测试 API 连接”确认配置后保存。首次启动默认使用 `deepseek-v4-flash` 和 `https://api.deepseek.com/v1`。
 
-本插件基于 VPet 的 `MainPlugin` 抽象类：
+## 快速上手
 
-```csharp
-public class Main : MainPlugin
-{
-    public override string PluginName => "MeiChat";
-    
-    public Main(IMainWindow mainwin) : base(mainwin) { }
-    
-    public override void LoadPlugin()   // 插件加载时调用
-    public override void GameLoaded()   // 游戏加载完毕
-    public override void LoadDIY()      // 添加自定义按钮
-    public override void Setting()      // 打开设置
-    public override void Save()         // 保存数据
-    public override void EndGame()      // 插件卸载
-}
+1. 安装 VPet 与 .NET 8 SDK，下载或克隆本仓库。
+2. 按“安装配置”构建并安装插件；如果 `build.bat` 没有检测到安装目录，手动复制 DLL。
+3. 启动或重启 VPet，在 MeiChat 插件设置中填写 API Key、Base URL 和模型，然后测试并保存。
+4. 打开 MeiChat 聊天窗口开始对话。输入 `/agent` 或 `/思考` 切换 Agent 模式。
+
+Agent 的命令执行可能会修改系统或文件。默认情况下命令执行需要用户确认；启用 Auto 模式会减少确认，但危险操作仍需确认。请只配置可信的 API 服务，并仔细检查执行请求。
+
+## 项目结构
+
+```text
+VPet.Plugin.MeiChat/
+├── Main.cs                 # VPet 插件入口、模块生命周期与 API/Agent 初始化
+├── DeepSeekClient.cs       # OpenAI Chat Completions 兼容客户端
+├── DeepSeekTalkBox.cs      # VPet 原生聊天接入
+├── Agent/
+│   ├── AgentEngine.cs      # Agent 执行流程
+│   └── Tools/              # 23 个 ITool 工具实现
+├── IPC/                    # 多实例通信、辩论与多聊天
+├── MCP/                    # MCP 包定义与安装管理
+├── Memory/                 # 记忆管理
+├── Models/                 # 应用配置、消息与主题模型
+├── Schedule/               # 作息和主动互动
+├── TTS/                    # TTS 实现代码（当前未接入主流程）
+└── Views/                  # WPF 聊天、记忆与设置窗口
 ```
 
-### 为插件添加自定义功能
+仓库根目录还包含 `MeiPetMod/` 角色 Mod 资源、`TestPlugin/` 独立测试插件项目，以及 `build.bat` 构建安装脚本。
 
-在 `Main.cs` 中可以添加更多方法，并通过 `MW.Dispatcher.Invoke()` 在 UI 线程执行操作。
+## 架构简述
 
----
+- `Main` 管理 VPet 插件生命周期，并初始化聊天 API、Agent、记忆、作息、IPC 和 Mod 集成。
+- `DeepSeekClient` 通过 OpenAI Chat Completions 兼容协议发送请求。模型服务厂商由 Base URL 与模型 ID 决定；设置页预设不代表每个厂商都有专用客户端。
+- Agent 由 `AgentEngine`、`ToolRegistry` 和 `ITool` 实现组成。工具注册后，模型可提出工具调用，再由插件执行对应操作。
+- `Memory`、`Schedule`、`IPC` 和 `MCP` 都在 `Main.cs` 或其初始化的 Agent 工具流程中实际使用。
+- `TTS/` 下虽然有提供者与服务实现，但当前 `Main.cs` 没有创建或调用 TTS 服务，因此它尚未接入插件运行流程。
 
-## 🎨 扩展：添加芽衣角色皮肤
+## FAQ
 
-### 准备素材
+**Q: 默认使用什么 API 和模型？**
 
-需要准备 SD 比例（2.5头身）的雷电芽衣 PNG 序列帧：
+A: 默认 Base URL 是 `https://api.deepseek.com/v1`，默认模型是 `deepseek-v4-flash`。可在插件设置中修改。
 
-1. **工具推荐：**
-   - [NovelAI](https://novelai.net/) / [Midjourney](https://www.midjourney.com/) 生成 Q 版角色图
-   - Aseprite / Photoshop 裁切成序列帧
-   - 参考 VPet 原版 `pet/vup/` 目录下的精灵图命名格式
+**Q: 选择了其他厂商的模型预设就一定能调用吗？**
 
-2. **精灵图命名规则：**
-   ```
-   {套装字母}_{帧编号}_{帧间隔ms}.png
-   例如: A_000_125.png  (A套装，第0帧，125ms切换)
-   ```
+A: 不一定。聊天客户端使用 OpenAI Chat Completions 兼容协议；你需要填写能提供该协议的服务 Base URL，并确认服务端支持所选模型 ID。
 
-3. **目录结构：**
-   ```
-   MeiPetMod/
-   ├── info.lps
-   ├── pet/
-   │   ├── mei.lps           # 角色定义
-   │   └── mei/
-   │       ├── Default/
-   │       │   ├── Nomal/1/   # 待机动画帧
-   │       │   ├── Happy/1/   # 开心动画帧
-   │       │   └── Ill/1/     # 生病动画帧
-   │       ├── BDay/          # 生日动画
-   │       └── ...
-   ├── icon.png              # 模组图标
-   └── text/mei.lps          # 对话文本
-   ```
+**Q: API Key 保存在哪里？**
 
-4. **安装：**
-   ```bash
-   # 将 MeiPetMod 目录复制到 VPet 的 mod 目录
-   xcopy /E MeiPetMod "%VPET_PATH%\mod\MeiPetMod\"
-   ```
+A: 配置保存在当前 Windows 用户的 `%APPDATA%\MeiChat\` 目录下。代码将配置序列化为 JSON；不要分享配置文件或将真实 API Key 提交到仓库。
 
----
+**Q: 为什么构建或安装失败？**
 
-## 📝 常见问题
+A: 确认安装了 .NET 8 SDK 与 VPet；构建失败时检查 NuGet 还原输出。若 `build.bat` 未检测到 VPet 路径，请按上文手动复制 DLL。
 
-**Q: 构建时找不到 VPet 接口 DLL？**
-A: 确保已安装 VPet，然后设置环境变量 `VPET_PATH` 指向 VPet 安装目录。
+**Q: TTS 能在当前版本中使用吗？**
 
-**Q: API 连接测试失败？**
-A: 检查 API Key 是否正确，以及网络是否能访问 `api.anthropic.com`。
+A: 不能从当前主插件流程中启用。仓库有 TTS 源码，但 `Main.cs` 未接入它。
 
-**Q: 如何更换 Claude 模型？**
-A: 在设置窗口中选择不同的模型：
-- **Haiku 4.5** - 最快响应，适合简单对话
-- **Sonnet 4.6** - 速度与质量平衡（推荐）
-- **Opus 4.8** - 最强能力，适合复杂任务
+## 历史版本
 
-**Q: 如何卸载插件？**
-A: 删除 VPet 安装目录下的 `mod/MeiChat` 文件夹。
+### v1.0
 
----
+当前仓库没有可核实的 v1.0 发布标签、Release 或变更说明，因此不列出未经验证的 v1.0 功能或发布日期。当前项目文件中的版本号为 `2.2.0`。
 
-## 📄 许可
+## License
 
-MIT License - 可自由使用、修改、分发。
+许可证条款以仓库根目录的 `LICENSE` 文件为准。若该文件尚未合入当前分支，请先确认授权后再使用或分发。
 
----
+## 致谢
 
-## 🙏 鸣谢
-
-- [VPet - 虚拟桌宠模拟器](https://github.com/LorisYounger/VPet) - 开源的桌宠框架
-- [Anthropic Claude API](https://www.anthropic.com/) - AI 能力支持
-- 崩坏3 / miHoYo - 雷电芽衣角色
+- [VPet-Simulator.Windows.Interface](https://github.com/LorisYounger/VPet) — VPet 插件接口。
+- DeepSeek 及其他 API 服务提供方 — AI 模型与兼容接口服务。
+- **DARK20050101** — 项目维护。
