@@ -39,7 +39,7 @@ namespace VPet.Plugin.MeiChat
             _maxTokens = maxTokens;
             _temperature = temperature;
             _baseUrl = baseUrl.TrimEnd('/') + "/chat/completions";
-            _httpClient = new HttpClient();
+            _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
             _httpClient.DefaultRequestHeaders.Authorization =
                 new AuthenticationHeaderValue("Bearer", _apiKey);
             _httpClient.DefaultRequestHeaders.Accept.Add(

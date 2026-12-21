@@ -45,7 +45,7 @@ namespace VPet.Plugin.MeiChat.TTS
                 var t = Type.GetTypeFromProgID("SAPI.SpVoice");
                 if (t != null) { _synth = Activator.CreateInstance(t); _available = true; }
             }
-            catch { }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
         }
 
         public bool Available => _available;
@@ -61,17 +61,17 @@ namespace VPet.Plugin.MeiChat.TTS
                     _synth.Rate = (int)Rate;
                     if (!string.IsNullOrWhiteSpace(VoiceName))
                     {
-                        try { _synth.Voice = _synth.GetVoices().Item(VoiceName); } catch { }
+                        try { _synth.Voice = _synth.GetVoices().Item(VoiceName); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
                     }
                     _synth.Speak(text, 0); // 0 = 同步朗读（等待完成）
                 }
-                catch { }
+                catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
             }, ct);
         }
 
         public void Stop()
         {
-            try { _synth?.SpeakAsyncCancelAll?.Invoke(); } catch { }
+            try { _synth?.SpeakAsyncCancelAll?.Invoke(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
         }
 
         /// <summary>扫描系统已安装的语音列表</summary>
@@ -91,10 +91,10 @@ namespace VPet.Plugin.MeiChat.TTS
                         string? name = v.GetAttribute("Name");
                         if (!string.IsNullOrEmpty(name)) result.Add(name);
                     }
-                    catch { }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
                 }
             }
-            catch { }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
             return result;
         }
 
@@ -117,7 +117,7 @@ namespace VPet.Plugin.MeiChat.TTS
                         string? name = v.GetAttribute("Name");
                         if (!string.IsNullOrEmpty(name)) result.Add(name);
                     }
-                    catch { }
+                    catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
                 }
                 return result;
             }
@@ -161,12 +161,12 @@ namespace VPet.Plugin.MeiChat.TTS
                 var audio = await resp.Content.ReadAsByteArrayAsync();
                 if (audio.Length > 0) PlayWavData(audio);
             }
-            catch { }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
         }
 
         public void Stop()
         {
-            try { _cts?.Cancel(); } catch { }
+            try { _cts?.Cancel(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
         }
 
         private static void PlayWavData(byte[] data)
@@ -177,7 +177,7 @@ namespace VPet.Plugin.MeiChat.TTS
                 File.WriteAllBytes(tmp, data);
                 Process.Start(new ProcessStartInfo { FileName = tmp, UseShellExecute = true, Verb = "open" })?.WaitForExit();
             }
-            finally { try { File.Delete(tmp); } catch { } }
+            finally { try { File.Delete(tmp); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); } }
         }
     }
 

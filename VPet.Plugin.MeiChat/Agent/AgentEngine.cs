@@ -22,6 +22,7 @@ namespace VPet.Plugin.MeiChat.Agent
 
         /// <summary>Agent 的消息历史</summary>
         private readonly List<AgentMessage> _messages = new();
+        private readonly object _messagesLock = new();
 
         /// <summary>是否启用自动模式（静默执行，跳过确认弹窗）</summary>
         public bool AutoMode { get; set; } = false;
@@ -61,7 +62,7 @@ AI 会自动判断：简单聊天直接回复，复杂任务调用工具完成�
 - 用户说「忘记…」「删掉关于…的记忆」→ 用 remember(type=forget, content=关键词) 删除
 - 用户问「你记得什么」「你有什么记忆」→ 用 read_memories 查看并告诉用户
 - 用户要求整理/导出记忆 → 告知可以用 /memory 命令打开记忆管理窗口操作
-- 用户说「查看记忆」「导出备份」「管理记忆」「打开记忆窗口」→ 用 open_memory_window 直接打开记忆管理窗口
+- 用户说「查看记忆」「导出备份」「导出会话」「导出聊天记录」「管理记忆」「打开记忆窗口」→ 用 open_memory_window 直接打开记忆管理窗口（里面有「导出记忆」和「导出会话」两个按钮）
 - 用户要求创建或修改文件 → 调用 write_file / edit_file
 - 用户要求编译、测试、运行 → 调用 run_command
 - 用户给了网址 → 用 read_webpage 读取内容，给用户总结要点
@@ -71,6 +72,17 @@ AI 会自动判断：简单聊天直接回复，复杂任务调用工具完成�
 - 如果某个功能目前无法实现，直接告诉用户原因，不要假装做了
 - 如果用户说「运行一下」但没给文件路径，问清楚文件在哪里
 - 如果用户接连问了多个问题，回复时分别说明是针对哪个问题的回答
+- 日常的桌宠控制（起床、睡觉、查看状态等）→ 调用 control_pet 工具
+- 用户说「起床」「早安」「醒醒」→ control_pet(action=wakeup) 唤醒桌宠（不要只用文字说早安，要真正执行动作）
+- 用户说「睡觉」「晚安」「困了」→ control_pet(action=sleep) 让桌宠睡觉
+- 用户说「查看状态」「你在干嘛」→ control_pet(action=check) 查看当前状态
+- 注意：用户说「起床」时必须调用 control_pet 唤醒桌宠，不能只回复文字
+- 辩论模式中：用 debate_speak 工具发表论点，参考辩论上下文（主题/其他参与者发言/用户立场）生成有针对性的反驳或支持
+- 辩论过程：首发观点 → 对方反驳 → 你再反驳 → ... 直到双方充分表达
+- 当双方的主要观点都表达完了，你可以说「我的观点都说完了，你还有什么想反驳的吗？」询问用户是否需要继续
+- 用户说「停」「结束」「不辩了」→ 结束辩论并总结
+- 辩论发言要有理有据，针对对方观点进行反驳或补充，不要自说自话
+- 用户表态支持某方后，根据用户立场调整论证方向
 - 任务完成后，总结做了什么、结果如何
 - 回到日常聊天状态";
 
@@ -94,7 +106,7 @@ AI 会自动判断：简单聊天直接回复，复杂任务调用工具完成�
             if (!string.IsNullOrWhiteSpace(workingDirectory))
             {
                 var defaultDir = "桌面"; // 兜底
-                try { defaultDir = Environment.GetFolderPath(Environment.SpecialFolder.Desktop); } catch { }
+                try { defaultDir = Environment.GetFolderPath(Environment.SpecialFolder.Desktop); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
 
                 fullPrompt += $@"
 
@@ -102,6 +114,7 @@ AI 会自动判断：简单聊天直接回复，复杂任务调用工具完成�
 当前工作目录: {workingDirectory}
 默认工作目录: {defaultDir}
 - 读写文件时不指定路径则默认在此目录下操作
+- 保存文件时如用户未指定路径，默认使用工作目录下的 VPet/ 子文件夹；如用户明确说了保存到其他文件夹，则使用用户指定的路径
 - 可使用 list_directory 查看目录内容
 - 可使用相对路径（如 ""src/Main.cs""）
 - 如果用户指定了其他路径，优先使用用户指定的路径
@@ -124,23 +137,25 @@ AI 会自动判断：简单聊天直接回复，复杂任务调用工具完成�
         {
             try
             {
+                // 记录本轮起始位置，以便出错时回滚
+                int turnStartIndex;
+                lock (_messagesLock) { turnStartIndex = _messages.Count; }
+
                 // 添加用户消息
-                _messages.Add(new AgentMessage
-                {
-                    Role = "user",
-                    Content = userInput
-                });
+                lock (_messagesLock) { _messages.Add(new AgentMessage { Role = "user", Content = userInput }); }
 
                 for (int iteration = 0; iteration < _maxIterations; iteration++)
                 {
                     ct.ThrowIfCancellationRequested();
 
-                    // 调用 DeepSeek API
+                    // 调用 DeepSeek API（快照消息历史避免序列化时的并发问题）
+                    List<AgentMessage> messagesSnapshot;
+                    lock (_messagesLock) { messagesSnapshot = new List<AgentMessage>(_messages); }
                     Agent.AgentResponse response;
                     try
                     {
                         response = await _client.SendWithToolsAsync(
-                            _messages,
+                            messagesSnapshot,
                             _toolRegistry.GetDefinitions(),
                             _systemPrompt,
                             ct);
@@ -148,7 +163,7 @@ AI 会自动判断：简单聊天直接回复，复杂任务调用工具完成�
                     catch (Exception ex)
                     {
                         // API 调用失败，清理本轮加入的消息，恢复引擎状态
-                        CleanupLastTurn();
+                        CleanupLastTurn(turnStartIndex);
                         return $"抱歉，调用 AI 时出了点问题: {ex.Message}。你可以重新说一遍，我会重新处理。";
                     }
 
@@ -162,7 +177,7 @@ AI 会自动判断：简单聊天直接回复，复杂任务调用工具完成�
                             Content = response.Content,
                             ToolCalls = response.ToolCalls
                         };
-                        _messages.Add(assistantMsg);
+                        lock (_messagesLock) { _messages.Add(assistantMsg); }
 
                         // 如果有中间思考文本，通知外部
                         if (!string.IsNullOrWhiteSpace(response.Content))
@@ -187,12 +202,12 @@ AI 会自动判断：简单聊天直接回复，复杂任务调用工具完成�
                             toolCall.Result = toolResult.Success ? toolResult.Content : toolResult.ErrorMessage;
 
                             // 将工具结果加入消息历史
-                            _messages.Add(new AgentMessage
+                            lock (_messagesLock) { _messages.Add(new AgentMessage
                             {
                                 Role = "tool",
                                 ToolCallId = toolCall.Id,
                                 Content = toolResult.Success ? toolResult.Content : toolResult.ErrorMessage
-                            });
+                            }); }
                         }
 
                         // 继续循环，让 AI 处理工具结果
@@ -201,11 +216,11 @@ AI 会自动判断：简单聊天直接回复，复杂任务调用工具完成�
                     {
                         // 纯文本回复 → 记录并返回
                         var finalText = response.Content ?? "";
-                        _messages.Add(new AgentMessage
+                        lock (_messagesLock) { _messages.Add(new AgentMessage
                         {
                             Role = "assistant",
                             Content = finalText
-                        });
+                        }); }
                         return finalText;
                     }
                 }
@@ -228,20 +243,27 @@ AI 会自动判断：简单聊天直接回复，复杂任务调用工具完成�
         /// </summary>
         public void ClearHistory()
         {
-            _messages.Clear();
+            lock (_messagesLock) { _messages.Clear(); }
         }
 
         /// <summary>
-        /// 获取当前消息历史（用于调试或展示）
+        /// 获取当前消息历史的快照
         /// </summary>
-        public IReadOnlyList<AgentMessage> GetHistory() => _messages.AsReadOnly();
+        public IReadOnlyList<AgentMessage> GetHistory()
+        {
+            lock (_messagesLock) { return new List<AgentMessage>(_messages); }
+        }
 
         /// <summary>
-        /// 发生错误时完全清空消息历史，避免消息格式错误导致连环失败
+        /// 发生错误时回滚到本轮开始前的消息数量，保留之前对话
         /// </summary>
-        private void CleanupLastTurn()
+        private void CleanupLastTurn(int sinceIndex)
         {
-            _messages.Clear();
+            lock (_messagesLock)
+            {
+                if (_messages.Count > sinceIndex)
+                    _messages.RemoveRange(sinceIndex, _messages.Count - sinceIndex);
+            }
         }
     }
 }

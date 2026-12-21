@@ -61,7 +61,7 @@ namespace VPet.Plugin.MeiChat.TTS
             }
         }
 
-        public void Stop() { try { _currentCts?.Cancel(); } catch { } }
+        public void Stop() { try { _currentCts?.Cancel(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); } }
 
         // ===== CLI 方式 =====
 
@@ -96,7 +96,7 @@ namespace VPet.Plugin.MeiChat.TTS
                     });
                     if (proc == null) return false;
 
-                    using var _ = ct.Register(() => { try { proc.Kill(); } catch { } });
+                    using var _ = ct.Register(() => { try { proc.Kill(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); } });
                     await proc.WaitForExitAsync(ct);
 
                     if (proc.ExitCode == 0 && File.Exists(tmpFile) && new FileInfo(tmpFile).Length > 0)
@@ -108,7 +108,7 @@ namespace VPet.Plugin.MeiChat.TTS
                     Debug.WriteLine($"[EdgeTTS] CLI错误: {err}");
                     return false;
                 }
-                finally { try { if (File.Exists(tmpFile)) File.Delete(tmpFile); } catch { } }
+                finally { try { if (File.Exists(tmpFile)) File.Delete(tmpFile); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); } }
             }
             catch { return false; }
         }
@@ -125,7 +125,7 @@ namespace VPet.Plugin.MeiChat.TTS
                 });
                 if (p1 != null) { p1.WaitForExit(2000); if (p1.ExitCode == 0) return ("edge-tts", null); }
             }
-            catch { }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
             try
             {
                 using var p2 = Process.Start(new ProcessStartInfo
@@ -136,7 +136,7 @@ namespace VPet.Plugin.MeiChat.TTS
                 });
                 if (p2 != null) { p2.WaitForExit(2000); if (p2.ExitCode == 0) return ("python", "-m edge_tts"); }
             }
-            catch { }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
             return (null, null);
         }
 
@@ -223,14 +223,14 @@ namespace VPet.Plugin.MeiChat.TTS
         private static void PlayAudioFile(string path)
         {
             using var p = Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true, Verb = "open" });
-            if (p != null) { p.WaitForExit(3000); if (!p.HasExited) try { p.Kill(); } catch { } }
+            if (p != null) { p.WaitForExit(3000); if (!p.HasExited) try { p.Kill(); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); } }
         }
 
         private static void PlayMp3(byte[] data)
         {
             var tmp = Path.GetTempFileName() + ".mp3";
             try { File.WriteAllBytes(tmp, data); PlayAudioFile(tmp); }
-            finally { try { File.Delete(tmp); } catch { } }
+            finally { try { File.Delete(tmp); } catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); } }
         }
 
         private static string EscapeXml(string t) => t.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;").Replace("'", "&apos;");

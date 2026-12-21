@@ -73,10 +73,13 @@ namespace VPet.Plugin.MeiChat.Schedule
         {
             try
             {
-                // 1. 说话
-                var speech = $"{slot.Icon} {slot.Speech}";
-                _plugin.MW.Dispatcher.Invoke(() =>
-                    _plugin.MW.Main.Say(speech));
+                // 1. 说话（安静模式下不说话，但动作照常执行）
+                if (!_plugin.Config.QuietMode)
+                {
+                    var speech = $"{slot.Icon} {slot.Speech}";
+                    _plugin.MW.Dispatcher.Invoke(() =>
+                        _plugin.MW.Main.Say(speech));
+                }
 
                 // 2. 记录记忆
                 _memory.AddFact("schedule", $"在 {DateTime.Now:HH:mm} 执行了「{slot.Name}」");
@@ -84,7 +87,7 @@ namespace VPet.Plugin.MeiChat.Schedule
                 // 3. 触发 VPet 动作（如可用）
                 await TriggerPetAction(slot.Action);
             }
-            catch { /* 不影响主循环 */ }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
         }
 
         /// <summary>触发桌宠原生动作</summary>
@@ -92,48 +95,43 @@ namespace VPet.Plugin.MeiChat.Schedule
         {
             try
             {
-                var main = _plugin.MW.Main;
-                switch (action)
+                await _plugin.MW.Dispatcher.InvokeAsync(() =>
                 {
-                    case "wakeup":
-                        main.DisplaySleep(false);
-                        main.State = VPet_Simulator.Core.Main.WorkingState.Nomal;
-                        main.DisplayDefault();
-                        break;
-
-                    case "work":
-                        // 找第一个适合的工作开始
-                        main.WorkList(out var works, out var studies, out var _);
-                        var job = works?.FirstOrDefault() ?? studies?.FirstOrDefault();
-                        if (job != null && main.State != VPet_Simulator.Core.Main.WorkingState.Work)
-                        {
-                            main.StartWork(job);
-                        }
-                        break;
-
-                    case "eat":
-                        // 触发进食动画或说话
-                        main.Say("🍚 开动啦~");
-                        break;
-
-                    case "rest":
-                        main.Say("🎮 休息一会儿~");
-                        break;
-
-                    case "sleep":
-                        // 先彻底停工作，再睡觉
-                        if (main.State == VPet_Simulator.Core.Main.WorkingState.Work)
-                        {
-                            try { main.WorkTimer?.GetType().GetMethod("Stop")?.Invoke(main.WorkTimer, new object?[] { null, "schedule_sleep" }); } catch { }
+                    var main = _plugin.MW.Main;
+                    switch (action)
+                    {
+                        case "wakeup":
+                            main.DisplaySleep(false);
                             main.State = VPet_Simulator.Core.Main.WorkingState.Nomal;
                             main.DisplayDefault();
-                        }
-                        main.DisplaySleep(true);
-                        break;
-                }
+                            break;
+
+                        case "work":
+                            main.WorkList(out var works, out var studies, out var _);
+                            var job = works?.FirstOrDefault() ?? studies?.FirstOrDefault();
+                            if (job != null && main.State != VPet_Simulator.Core.Main.WorkingState.Work)
+                                main.StartWork(job);
+                            break;
+
+                        case "eat":
+                            if (!_plugin.Config.QuietMode)
+                                main.Say("🍚 开动啦~");
+                            break;
+
+                        case "rest":
+                            if (!_plugin.Config.QuietMode)
+                                main.Say("🎮 休息一会儿~");
+                            break;
+
+                        case "sleep":
+                            if (main.State == VPet_Simulator.Core.Main.WorkingState.Work)
+                                Agent.WorkHelper.StopWorkAndReset(main, "schedule_sleep");
+                            main.DisplaySleep(true);
+                            break;
+                    }
+                });
             }
-            catch { }
-            await Task.CompletedTask;
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"[MeiChat] {ex.Message}"); }
         }
 
         /// <summary>通过 AI 修改作息</summary>
